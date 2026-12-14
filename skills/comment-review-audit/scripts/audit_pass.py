@@ -82,11 +82,13 @@ def current_recheck_captures(captures):
         yield from latest_visit(group)
 
 
-def compare_audit_rows(rows, captures, *, require_reply_parent=False, amount_mode="expected-only", allow_duplicates=False):
+def compare_audit_rows(rows, captures, *, require_reply_parent=False, amount_mode="expected-only", allow_duplicates=False,
+                       semantic_matches=None):
     active = rows_to_review(rows)
     if active and active is not rows:
         captures = current_recheck_captures(captures)
     report = compare(active, captures if active else (), amount_mode=amount_mode, allow_duplicates=allow_duplicates,
                      require_reply_parent=require_reply_parent,
-                     reply_context_rows=rows if active is not rows else None)
+                     reply_context_rows=rows if active is not rows else None,
+                     semantic_matches=semantic_matches)
     return merge_audit_results(rows, report)

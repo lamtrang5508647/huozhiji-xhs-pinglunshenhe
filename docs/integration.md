@@ -7,8 +7,9 @@
 | Python函数 | 输入 | 输出/副作用 |
 |---|---|---|
 | `convert_table(source, mapping=None, amount_rules=None, sheet=None)` | XLSX/CSV/TSV/JSON文件路径 | `{"rows": [...]}`；只读源文件，XLSX默认读所有产品sheet |
-| `review(expected, observations, require_reply_parent=False)` | 任务和采集证据 | 返回逐行结论和汇总 |
-| `audit_workbook(source, observations, output, mapping=None, amount_rules=None, require_reply_parent=False)` | 原始 XLSX、证据和输出路径 | 写出审核版 Excel，返回报告 |
+| `review(expected, observations, require_reply_parent=False, semantic_decisions=None)` | 任务和采集证据 | 返回逐行结论和汇总；可选接收宿主模型结构化决定 |
+| `semantic_review_queue(expected, observations, require_reply_parent=False)` | 任务和采集证据 | 生成仅含完整文本失败行及同帖可见候选的脱敏队列 |
+| `audit_workbook(source, observations, output, mapping=None, amount_rules=None, require_reply_parent=False, semantic_decisions=None)` | 原始 XLSX、证据和输出路径 | 写出审核版 Excel，返回报告 |
 
 可选参数是关键字参数。金额在SDK/报告中为两位小数字符串，待人审为 `null`；写Excel时为数值或空白。不要用二进制浮点累计金额。
 
@@ -25,6 +26,8 @@
 在线 `run` 的进度和验证提示输出到stderr、完成清单输出到stdout，遇到未解决的验证返回3；已解决的验证子进程返回4，由runner恢复断点。依赖未安装或内部错误不会被描述成“审核成功”。`maintain` 输出其原生JSON计划。
 
 WorkBuddy 等调用方可加 `--brief`。对于 `convert`、`review`，通过 `--output` 保存完整 JSON。对于 `audit`，通过 `--output` 保存 XLSX，通过 `--report` 保存完整 JSON。标准输出仅包含状态、文件路径和计数。审核摘要还含各类条数和 `approved_amount`，配合 `--strict` 时仍按相同退出码处理。精简模式在执行前检查各输入和输出路径是否冲突。
+
+可选的模型辅助文本二审由宿主（例如 WorkBuddy）提供当前选定模型；审核 CLI 本身不调用外部模型 API。先运行 `semantic-queue --expected ... --observations ... --output model-review-queue.json --brief`。若 `summary.tasks` 大于 0，宿主模型只可对队列中的失败文本行选择已有 `candidate_ref`，生成高置信结构化决定；随后给 `review`/`audit` 加 `--semantic-decisions model-decisions.json`。本地验证会拒绝跨笔记、非候选、低置信、数字/单位/否定词/商品名冲突，以及覆盖图片或父评论规则的决定。格式见 [数据协议的模型辅助复核段落](../skills/comment-review-audit/references/data-contract.md#optional-host-model-semantic-second-look)。
 
 ```python
 import json

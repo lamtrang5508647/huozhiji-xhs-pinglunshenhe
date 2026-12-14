@@ -4,7 +4,7 @@
 
 核心只需要 Python 3.11+，不需要飞书机器人、OpenClaw、Codex、Node.js、Excel 或第三方 Python 库。飞书只是可选的任务接收/交付渠道。
 
-0.4.11 支持 Windows、macOS、Linux 共用一套 SDK/CLI，并可打包为 WorkBuddy 本地技能。回复位置标记（如“回复序号2”）会作为关系指令处理，不再误当评论正文；空正文加图片按单图任务审核。导出审核表时不再重复压缩 PNG/JPEG 评论图片，可缩短图片较多工作簿的写入时间。Windows 安装和启动入口见 [Windows 使用说明](docs/windows.md)。
+0.5.0 支持 Windows、macOS、Linux 共用一套 SDK/CLI，并可打包为 WorkBuddy 本地技能。除本地确定性审核外，WorkBuddy 可用当前选定模型二次判断少量“同帖已有可见文本但表述近似”的失败行；模型只能引用该笔记已有证据，本地审核器继续校验数字、单位、否定词、商品名及图片/金额规则，不接外部模型 API。回复位置标记（如“回复序号2”）仍作为关系指令处理；导出时已压缩的 PNG/JPEG 不再重复压缩。Windows 安装和启动入口见 [Windows 使用说明](docs/windows.md)。
 
 ## WorkBuddy 使用
 
@@ -13,6 +13,8 @@
 下载 [WorkBuddy 技能包](https://github.com/lamtrang5508647/huozhiji-xhs-pinglunshenhe/releases/latest/download/comment-review-audit.zip)，在 WorkBuddy 的「专家·技能·连接器 → 技能 → 添加技能 → 上传技能」导入。本地包内含审核脚本，离线审核使用 Python 3.11+。需要从源码生成技能包时，在仓库根目录运行 `python tools/package_workbuddy.py --output dist/comment-review-audit.zip`。导入入口见 [WorkBuddy 官方说明](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)。
 
 可直接告诉 WorkBuddy：“核对每篇笔记下的评论，目标正文出现一次就算成功，父评论和子回复都算，返回审核版 Excel。” 小红书在线入口 `run` 会按笔记保存断点。使用已有证据时，可用 `audit --brief --strict` 获取统计和文件位置。
+
+本地规则初审后，只有确实有同帖可见文本证据的失败行才进入 `semantic-queue`。WorkBuddy 使用当前选定模型（本轮指定 6.3）逐条判断候选是否表达同一意思，再将结构化决定交回本地审核器验证。模型不会凭空补评论，缺证据和访问受阻也不会被改成成功。细节见 [WorkBuddy 技能指引](integrations/workbuddy/SKILL.md) 与 [审核数据契约](skills/comment-review-audit/references/data-contract.md)。
 
 ## 安装与快速测试
 

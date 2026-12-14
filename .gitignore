@@ -13,6 +13,7 @@ profiles/
 media/
 .openclaw/
 .comment-review-audit/
+work/
 *.xlsx
 *.xls
 *.zip

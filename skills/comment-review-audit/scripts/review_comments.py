@@ -843,6 +843,7 @@ def compare(
     allow_duplicates: bool = False,
     require_reply_parent: bool = False,
     reply_context_rows: Optional[List[Dict[str, Any]]] = None,
+    semantic_matches: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     expected_rows = list(expected_rows)
     note_presence = not require_reply_parent and amount_mode == "expected-only"
@@ -957,6 +958,22 @@ def compare(
         same_text = evidence.matching(expected_text, match_mode)
         if not require_reply_parent:
             same_text = [c for c in same_text if c.get("deleted") is not True]
+        semantic_match = (semantic_matches or {}).get(str(expected.get("case_id", "")))
+        if note_presence and expected_text and not same_text and match_mode == "exact" and semantic_match:
+            semantic_text = semantic_match.get("matched_text")
+            semantic_candidates = [
+                comment for comment in evidence.comments
+                if _matching_text(comment) == semantic_text and comment.get("deleted") is not True
+            ]
+            if semantic_candidates:
+                same_text = semantic_candidates
+                result["semantic_adjudication"] = {
+                    "model": semantic_match.get("model"),
+                    "confidence": semantic_match.get("confidence"),
+                    "reason": semantic_match.get("reason"),
+                    "candidate_ref": semantic_match.get("candidate_ref"),
+                }
+                result["reason_codes"].append("model_semantic_text_match")
         if note_presence and expected_text and not same_text and match_mode == "exact":
             ambiguous = evidence.possible_reply_bodies.get(expected_text)
             if ambiguous:

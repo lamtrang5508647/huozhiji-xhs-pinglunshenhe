@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 - 2026-12-14
+
+- Add a WorkBuddy host-model semantic review queue for complete, same-post text misses; the package itself still has no model API or runtime dependency.
+- Require high-confidence decisions to reference an observed comment on the assigned post, and reject number, unit, negation, product-name, cross-post, and stale second-pass conflicts.
+- Preserve local image, payout, and capture rules after a semantic text match; add regression coverage for true near-matches and unsafe overrides.
+
 ## 0.4.11 - 2026-12-14
 
 - Store already-compressed image media in the exported XLSX without a second deflate pass. This keeps image bytes unchanged and reduces export time; archive size may increase slightly.

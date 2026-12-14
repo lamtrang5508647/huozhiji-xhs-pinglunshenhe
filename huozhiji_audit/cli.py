@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from pathlib import Path
 
 from . import _engine
-from .api import audit_workbook, convert_table, review
+from .api import audit_workbook, convert_table, review, semantic_review_queue
 from ._engine import table_to_expected
 from ._engine.capture_watchdog import DEFAULT_IDLE_SECONDS, IDLE_EXIT, positive_seconds, supervise
 from ._engine.runtime_environment import child_environment, configure_stdio
@@ -67,7 +67,7 @@ def output_destination(args):
     filename = args.report if args.command == "audit" else args.output
     if args.brief and not filename:
         raise ValueError(f"{args.command} --brief requires {flag}")
-    protected = [Path(value).resolve() for name in ("source", "expected", "observations")
+    protected = [Path(value).resolve() for name in ("source", "expected", "observations", "semantic_decisions")
                  if (value := getattr(args, name, None))]
     outputs = [Path(filename).resolve()] if filename else []
     if args.command == "audit":
@@ -115,6 +115,12 @@ def main(argv=None):
     compare.add_argument("--expected", required=True)
     compare.add_argument("--observations", required=True)
     compare.add_argument("--output")
+    queue = commands.add_parser("semantic-queue", help="Build a same-post text candidate queue for the host model")
+    queue.add_argument("--expected", required=True)
+    queue.add_argument("--observations", required=True)
+    queue.add_argument("--output", required=True)
+    queue.add_argument("--require-reply-parent", action="store_true",
+                       help="Disable semantic adjudication when direct parent attribution is required")
     audit = commands.add_parser("audit", help="Offline XLSX audit against supplied evidence; never opens Chrome")
     audit.add_argument("--source", required=True)
     audit.add_argument("--observations", required=True)
@@ -126,7 +132,8 @@ def main(argv=None):
                              help="Return 2 when a task reviewed in this pass failed, is inconclusive, or has unsettled payment")
         command.add_argument("--require-reply-parent", action="store_true",
                              help="Require direct parent attribution for numbered replies (default: same-post presence)")
-    for command, flag in ((convert, "--output"), (compare, "--output"), (audit, "--report")):
+        command.add_argument("--semantic-decisions", help="Optional host-model decisions from semantic-queue")
+    for command, flag in ((convert, "--output"), (compare, "--output"), (queue, "--output"), (audit, "--report")):
         command.add_argument("--brief", action="store_true",
                              help=f"Write full JSON to {flag} (required) and print only paths and totals")
     for command in (convert, audit):
@@ -188,9 +195,18 @@ def main(argv=None):
                 brief = {"status": "complete", "output": destination, "summary": {"total": len(expected["rows"])}}
             emit(expected, args.output, brief=brief)
             return 0
+        if args.command == "semantic-queue":
+            result = semantic_review_queue(read_json(args.expected), read_json(args.observations),
+                                           require_reply_parent=args.require_reply_parent)
+            brief = None
+            if args.brief:
+                brief = {"status": "complete", "output": destination, "summary": result["summary"]}
+            emit(result, args.output, brief=brief)
+            return 0
         if args.command == "review":
             result = review(read_json(args.expected), read_json(args.observations),
-                            require_reply_parent=args.require_reply_parent)
+                            require_reply_parent=args.require_reply_parent,
+                            semantic_decisions=read_json(args.semantic_decisions) if args.semantic_decisions else None)
             report_path = args.output
         else:
             result = audit_workbook(args.source, read_json(args.observations), args.output,
@@ -198,7 +214,8 @@ def main(argv=None):
                                     amount_rules=table_to_expected.parse_amount_rules(args.amount_rules),
                                     require_reply_parent=args.require_reply_parent,
                                     evidence_base=(args.screenshot_dir.resolve().parent if args.screenshot_dir
-                                                   else Path(args.observations).resolve().parent))
+                                                   else Path(args.observations).resolve().parent),
+                                    semantic_decisions=read_json(args.semantic_decisions) if args.semantic_decisions else None)
             report_path = args.report
         brief = None
         if args.brief:
