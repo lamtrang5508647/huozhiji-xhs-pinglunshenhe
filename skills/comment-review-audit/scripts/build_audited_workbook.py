@@ -42,6 +42,7 @@ SETTLEMENT_NOTES = {
     "pending_duplicate_claim": "多行共用评论证据，金额暂缓核定",
     "pending_source_amount": "原表缺少可用报价，金额暂缓核定",
 }
+ALREADY_COMPRESSED_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".avif"})
 
 
 def tag(name):
@@ -567,7 +568,11 @@ def build_workbook(source: Path, rows: list[dict], results: list[dict], output: 
     try:
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
             for name, data_bytes in parts.items():
-                archive.writestr(name, data_bytes)
+                suffix = posixpath.splitext(name)[1].casefold()
+                compression = (zipfile.ZIP_STORED
+                               if name.startswith("xl/media/") and suffix in ALREADY_COMPRESSED_IMAGE_SUFFIXES
+                               else zipfile.ZIP_DEFLATED)
+                archive.writestr(name, data_bytes, compress_type=compression)
         with zipfile.ZipFile(temporary) as archive:
             if archive.testzip() is not None:
                 raise RuntimeError("export_zip_validation_failed")

@@ -77,6 +77,8 @@ class ScreenshotWorkbookTests(unittest.TestCase):
                 origin = drawing[0].find(f"{{{XDR}}}from")
                 self.assertEqual((origin.findtext(f"{{{XDR}}}col"), origin.findtext(f"{{{XDR}}}row")), ("7","1"))
                 self.assertEqual(book.read("xl/media/image1.png"), b"synthetic-preservation-fixture")
+                self.assertEqual(book.getinfo("xl/media/image1.png").compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(book.getinfo("xl/drawings/auditShots1.xml").compress_type, zipfile.ZIP_DEFLATED)
                 sheet = ET.fromstring(book.read(xlsx_sheet_members(book)["审核汇总"]))
                 formula = sheet.find(f".//{tag('c')}[@r='X12']/{tag('f')}")
                 self.assertIn("I2", formula.text)
